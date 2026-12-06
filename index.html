@@ -28,7 +28,7 @@
   .preview canvas{width:100%;height:100%;display:block}
   .loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0004;color:#fff;font-size:15px}
   .loading.on{display:flex}
-  .row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
   .chip{border:0;background:var(--card);border-radius:14px;padding:10px 4px;font:inherit;font-size:12.5px;color:var(--ink);box-shadow:0 1px 4px #0001;display:flex;flex-direction:column;align-items:center;gap:2px}
   .chip b{font-size:20px;font-weight:400}
   .big{width:100%;border:0;border-radius:16px;padding:15px;font:inherit;font-size:17px;font-weight:700;color:#fff;margin-top:8px}
@@ -70,6 +70,7 @@
   </div>
 
   <div class="row">
+    <button class="chip" id="bStyle"><b>🔀</b>مختلط</button>
     <button class="chip" id="bImg"><b>🖼</b>صورة</button>
     <button class="chip" id="bNet"><b>🌐</b>من النت</button>
     <button class="chip" id="bText"><b>🤲</b>الدعاء</button>
@@ -201,6 +202,7 @@ let S = {
   greetE: LS.get("greetE", DEF_EVE),
   duaE:  LS.get("duaE", DEF_EVE_DUA),
   mode:  LS.get("mode", "auto"),
+  style: LS.get("style", "mixed"),
   name:  LS.get("name", ""),
   pex:   LS.get("pex", "")
 };
@@ -263,20 +265,25 @@ async function imgFromCollection(){
   const url = URL.createObjectURL(photos[i].blob);
   try{ return await loadImg(url,false); } finally { setTimeout(()=>URL.revokeObjectURL(url),5000); }
 }
-async function imgFromNet(){
+async function imgFromNet(kind){
+  kind = kind||"nature";
   if(S.pex){
     try{
-      if(!pexCache.length || pexCache.period!==isEvening()){
-        const q = isEvening() ? rnd(["sunset nature","evening sky landscape","sunset sea","dusk mountains","night lake"]) : rnd(["nature landscape","sunrise nature","flowers garden","mountains lake","forest morning","sea sunrise"]);
+      const ck = kind+"|"+isEvening();
+      if(!pexCache.length || pexCache.key!==ck){
+        const q = kind==="islamic"
+          ? (isEvening() ? rnd(["mosque night","mosque sunset","ramadan lantern","crescent moon mosque"]) : rnd(["mosque","islamic architecture","mosque morning","islamic pattern","mosque dome"]))
+          : isEvening() ? rnd(["sunset nature","evening sky landscape","sunset sea","dusk mountains","night lake"]) : rnd(["nature landscape","sunrise nature","flowers garden","mountains lake","forest morning","sea sunrise"]);
         const page = 1+Math.floor(Math.random()*5);
         const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=portrait&per_page=40&page=${page}`,{headers:{Authorization:S.pex}});
         if(!r.ok) throw new Error("pexels "+r.status);
-        const j = await r.json(); pexCache = (j.photos||[]).map(p=>p.src.large2x||p.src.large); pexCache.period=isEvening();
+        const j = await r.json(); pexCache = (j.photos||[]).map(p=>p.src.large2x||p.src.large); pexCache.key=ck;
       }
       const src = pexCache.splice(Math.floor(Math.random()*pexCache.length),1)[0];
       if(src) return await loadImg(src,true);
     }catch(e){ toast("مشكلة بمفتاح Pexels، راح أجيب صورة عشوائية"); }
   }
+  if(kind==="islamic") return null;
   return await loadImg(`https://picsum.photos/1080/1350?random=${Date.now()}`, true);
 }
 /* drawn fallback if no network & no collection */
@@ -292,6 +299,113 @@ function sceneFallback(){
     const base=H*(0.68+i*0.09);
     for(let x=0;x<=W;x+=20){ g.lineTo(x, base+Math.sin(x/(180+i*60)+i*2)*40); }
     g.lineTo(W,H); g.closePath(); g.fill(); });
+  return c;
+}
+
+/* ---------- Islamic scenes (drawn, no internet needed) ---------- */
+const ISL_PAL = {
+  morn: [
+    {a:"#0f5a4a", b:"#1f8a70", line:"rgba(232,195,106,.22)", gold:"#e8c36a"},
+    {a:"#0e5f6b", b:"#3e9a9a", line:"rgba(240,214,150,.22)", gold:"#f0d696"},
+    {a:"#1d4e3f", b:"#7a9a5a", line:"rgba(245,222,160,.2)",  gold:"#f5dea0"},
+    {a:"#5a3a1e", b:"#b07a3a", line:"rgba(255,230,170,.2)",  gold:"#ffe6aa"}
+  ],
+  eve: [
+    {a:"#0b1d3a", b:"#1e3a6e", line:"rgba(232,195,106,.2)",  gold:"#e8c36a"},
+    {a:"#2a1446", b:"#5a2a6e", line:"rgba(240,200,120,.2)",  gold:"#f0c878"},
+    {a:"#062a22", b:"#0f4a3a", line:"rgba(232,195,106,.2)",  gold:"#e8c36a"}
+  ]
+};
+function starPath(g,cx,cy,R,r){
+  g.beginPath();
+  for(let i=0;i<16;i++){ const a=-Math.PI/2+i*Math.PI/8, rr=i%2?r:R; const x=cx+Math.cos(a)*rr, y=cy+Math.sin(a)*rr; i?g.lineTo(x,y):g.moveTo(x,y); }
+  g.closePath();
+}
+function patternLayer(g,pal,step){
+  step=step||170; g.save(); g.strokeStyle=pal.line; g.lineWidth=3;
+  for(let y=-step;y<H+step;y+=step) for(let x=-step;x<W+step;x+=step){
+    starPath(g,x,y,step*0.42,step*0.25); g.stroke();
+    // octagon around + small diamond between stars
+    g.beginPath(); for(let i=0;i<8;i++){ const a=Math.PI/8+i*Math.PI/4; const px=x+Math.cos(a)*step*0.5, py=y+Math.sin(a)*step*0.5; i?g.lineTo(px,py):g.moveTo(px,py);} g.closePath(); g.stroke();
+    starPath(g,x+step/2,y+step/2,step*0.14,step*0.07); g.stroke();
+  }
+  g.restore();
+}
+function gradBg(g,pal){ const gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,pal.a); gr.addColorStop(1,pal.b); g.fillStyle=gr; g.fillRect(0,0,W,H); }
+function crescent(g,x,y,r,col){
+  const t=document.createElement("canvas"); t.width=t.height=Math.ceil(r*2+80); const k=t.getContext("2d"), o=t.width/2;
+  k.shadowColor=col; k.shadowBlur=30; k.fillStyle=col; k.beginPath(); k.arc(o,o,r,0,Math.PI*2); k.fill();
+  k.shadowBlur=0; k.globalCompositeOperation="destination-out"; k.beginPath(); k.arc(o+r*0.42,o-r*0.18,r*0.85,0,Math.PI*2); k.fill();
+  g.drawImage(t,x-o,y-o);
+}
+function stars(g,n,maxY){ g.save(); g.fillStyle="#fff"; for(let i=0;i<n;i++){ g.globalAlpha=0.3+Math.random()*0.7; g.beginPath(); g.arc(Math.random()*W,Math.random()*maxY,1+Math.random()*2.5,0,Math.PI*2); g.fill(); } g.restore(); }
+function dome(g,cx,by,r){
+  g.beginPath(); g.moveTo(cx-r,by);
+  g.bezierCurveTo(cx-r,by-r*0.95, cx-r*0.25,by-r*1.1, cx,by-r*1.55);
+  g.bezierCurveTo(cx+r*0.25,by-r*1.1, cx+r,by-r*0.95, cx+r,by); g.closePath(); g.fill();
+  g.fillRect(cx-3,by-r*1.55-40,6,40);
+}
+function minaret(g,x,by,h,w){
+  g.fillRect(x-w/2,by-h,w,h);
+  g.fillRect(x-w*0.8,by-h*0.72,w*1.6,14); g.fillRect(x-w*0.8,by-h*0.45,w*1.6,14);
+  g.beginPath(); g.moveTo(x-w/2-4,by-h); g.lineTo(x,by-h-90); g.lineTo(x+w/2+4,by-h); g.closePath(); g.fill();
+  g.fillRect(x-2,by-h-125,4,40);
+}
+function sceneMosque(g,eve){
+  const sky=g.createLinearGradient(0,0,0,H);
+  if(eve){ sky.addColorStop(0,"#0b1430"); sky.addColorStop(.55,"#3b2a5a"); sky.addColorStop(.85,"#c96b4f"); }
+  else   { sky.addColorStop(0,"#7fb6cf"); sky.addColorStop(.55,"#f3d6a4"); sky.addColorStop(.85,"#f6b37a"); }
+  g.fillStyle=sky; g.fillRect(0,0,W,H);
+  patternLayer(g,{line: eve?"rgba(255,220,150,.07)":"rgba(255,255,255,.12)"},200);
+  if(eve){ stars(g,90,H*0.55); crescent(g,W*0.72,H*0.4,60,"#fff1c4"); }
+  else { g.save(); const sg=g.createRadialGradient(W*0.78,H*0.5,10,W*0.78,H*0.5,220); sg.addColorStop(0,"rgba(255,245,210,.95)"); sg.addColorStop(1,"rgba(255,245,210,0)"); g.fillStyle=sg; g.fillRect(0,0,W,H); g.restore(); }
+  const by=H-300; g.fillStyle= eve? "#0a0f1f" : "#1f3b2d";
+  minaret(g,W*0.14,by,520,46); minaret(g,W*0.86,by,520,46);
+  g.fillRect(W*0.22,by-140,W*0.56,140);
+  dome(g,W*0.5,by-140,190); dome(g,W*0.3,by-130,85); dome(g,W*0.7,by-130,85);
+  g.fillRect(0,by,W,H-by);
+  // arched windows
+  g.fillStyle = eve? "rgba(255,200,110,.85)" : "rgba(255,240,200,.35)";
+  for(let i=0;i<5;i++){ const x=W*0.3+i*W*0.1; g.beginPath(); g.moveTo(x-18,by-20); g.lineTo(x-18,by-80); g.quadraticCurveTo(x,by-115,x+18,by-80); g.lineTo(x+18,by-20); g.closePath(); g.fill(); }
+}
+function sceneArch(g,pal){
+  gradBg(g,pal); patternLayer(g,pal,160);
+  const m=70, top=150, bot=H-m;
+  const arch=(inset)=>{ const L=m+inset, R=W-m-inset, mid=W/2, sh=top+inset+260;
+    g.beginPath(); g.moveTo(L,bot-inset); g.lineTo(L,sh);
+    g.quadraticCurveTo(L,top+inset+40, mid,top+inset); g.quadraticCurveTo(R,top+inset+40, R,sh);
+    g.lineTo(R,bot-inset); g.closePath(); };
+  g.save(); arch(0); g.clip(); const v=g.createRadialGradient(W/2,H/2,100,W/2,H/2,H*0.7); v.addColorStop(0,"rgba(255,255,255,.12)"); v.addColorStop(1,"rgba(0,0,0,.25)"); g.fillStyle=v; g.fillRect(0,0,W,H); g.restore();
+  g.strokeStyle=pal.gold; g.lineWidth=6; arch(0); g.stroke(); g.lineWidth=2; arch(18); g.stroke();
+  g.fillStyle=pal.gold; starPath(g,W/2,top-30,34,18); g.fill();
+}
+function lantern(g,x,yTop,len,pal,s){
+  s=s||1; g.strokeStyle=pal.gold; g.lineWidth=3; g.beginPath(); g.moveTo(x,0); g.lineTo(x,yTop); g.stroke();
+  const y=yTop, w=70*s, h=150*s;
+  const glow=g.createRadialGradient(x,y+h*0.55,5,x,y+h*0.55,160*s); glow.addColorStop(0,"rgba(255,210,120,.55)"); glow.addColorStop(1,"rgba(255,210,120,0)");
+  g.fillStyle=glow; g.fillRect(x-200*s,y-60*s,400*s,400*s);
+  g.fillStyle=pal.gold;
+  g.beginPath(); g.moveTo(x,y); g.lineTo(x+w*0.35,y+h*0.18); g.lineTo(x-w*0.35,y+h*0.18); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(x-w*0.5,y+h*0.22); g.lineTo(x+w*0.5,y+h*0.22); g.lineTo(x+w*0.4,y+h*0.85); g.lineTo(x-w*0.4,y+h*0.85); g.closePath(); g.fill();
+  g.fillStyle="rgba(255,236,170,.95)"; g.beginPath(); g.moveTo(x-w*0.3,y+h*0.3); g.lineTo(x+w*0.3,y+h*0.3); g.lineTo(x+w*0.24,y+h*0.78); g.lineTo(x-w*0.24,y+h*0.78); g.closePath(); g.fill();
+  g.fillStyle=pal.gold; g.fillRect(x-w*0.45,y+h*0.85,w*0.9,h*0.06);
+  g.beginPath(); g.moveTo(x-w*0.3,y+h*0.91); g.lineTo(x,y+h*1.05); g.lineTo(x+w*0.3,y+h*0.91); g.closePath(); g.fill();
+}
+function sceneLanterns(g,pal,eve){
+  gradBg(g,pal); patternLayer(g,pal,180);
+  if(eve){ stars(g,50,H); crescent(g,W*0.5,H*0.5,70,"rgba(255,241,196,.9)"); }
+  lantern(g,110,560,0,pal,1.1); lantern(g,W-110,480,0,pal,1.25);
+  lantern(g,250,700,0,pal,0.8); lantern(g,W-250,650,0,pal,0.85);
+}
+function islamicScene(){
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
+  const eve=isEvening(), pal=rnd(eve?ISL_PAL.eve:ISL_PAL.morn);
+  const v=rnd(["mosque","arch","lanterns","pattern"]);
+  if(v==="mosque") sceneMosque(g,eve);
+  else if(v==="arch") sceneArch(g,pal);
+  else if(v==="lanterns") sceneLanterns(g,pal,eve);
+  else { gradBg(g,pal); patternLayer(g,pal,140); const r=g.createRadialGradient(W/2,H/2,50,W/2,H/2,H*0.75); r.addColorStop(0,"rgba(255,255,255,.1)"); r.addColorStop(1,"rgba(0,0,0,.35)"); g.fillStyle=r; g.fillRect(0,0,W,H);
+         g.fillStyle=pal.gold; g.globalAlpha=.85; starPath(g,W/2,H*0.5,90,50); g.fill(); g.globalAlpha=1; }
   return c;
 }
 
@@ -351,19 +465,40 @@ function newText(){
   cur.dua = S.useDua ? pickDifferent(fri?FRIDAY_DUA.concat(D):D, cur.dua) : "";
   updateModeBadge();
 }
+const STYLE_LBL = {nature:["🌿","طبيعة"], islamic:["🕌","إسلامي"], mixed:["🔀","مختلط"]};
+function updateStyleChip(){ const l=STYLE_LBL[S.style]; $("bStyle").innerHTML=`<b>${l[0]}</b>${l[1]}`; }
 async function newImage(source){
+  const kind = S.style==="mixed" ? (Math.random()<0.5?"islamic":"nature") : S.style;
+  if(kind==="islamic"){
+    loading(true);
+    try{
+      let im=null;
+      const tryNet = source==="net" || (S.pex && Math.random()<0.4);
+      if(tryNet){
+        if(!S.pex){ if(source==="net") toast("صور إسلامية من النت تحتاج مفتاح Pexels، رسمتلك وحدة"); }
+        else { try{ im = await imgFromNet("islamic"); }catch(e){} }
+      }
+      cur.img = im || islamicScene();
+    } finally { loading(false); }
+    return;
+  }
   loading(true);
   try{
     let im=null;
     if(source!=="net") im = await imgFromCollection();
-    if(!im){ try{ im = await imgFromNet(); }catch(e){ im = sceneFallback(); if(source==="net") toast("ما كدرت أجيب صورة من النت"); } }
+    if(!im){ try{ im = await imgFromNet("nature"); }catch(e){ im = sceneFallback(); if(source==="net") toast("ما كدرت أجيب صورة من النت"); } }
     cur.img = im;
   } finally { loading(false); }
 }
 async function newCard(){ newText(); cur.font=Math.floor(Math.random()*FONTS.length); await newImage(); draw(); }
 
 $("bNew").onclick = newCard;
-$("bImg").onclick = async()=>{ if(!photos.length){ toast("ما عندك صور بالمجموعة، جبتلك وحدة من النت. ضيف صورك من ⚙️"); } await newImage(); draw(); };
+$("bStyle").onclick = async()=>{
+  S.style = {mixed:"islamic", islamic:"nature", nature:"mixed"}[S.style]; LS.set("style",S.style); updateStyleChip();
+  toast({islamic:"🕌 صور إسلامية", nature:"🌿 صور طبيعة", mixed:"🔀 مختلط: طبيعة وإسلامي"}[S.style]);
+  await newImage(); draw();
+};
+$("bImg").onclick = async()=>{ if(!photos.length && S.style==="nature"){ toast("ما عندك صور بالمجموعة، جبتلك وحدة من النت. ضيف صورك من ⚙️"); } await newImage(); draw(); };
 $("bNet").onclick = async()=>{ await newImage("net"); draw(); };
 $("bText").onclick = ()=>{ newText(); draw(); };
 $("bFont").onclick = ()=>{ cur.font=(cur.font+1)%FONTS.length; draw(); };
@@ -472,6 +607,7 @@ $("clearPhotos").onclick=async()=>{
   loading(true);
   try{ await Promise.all(FONTS.flatMap(f=>[document.fonts.load(`${f.w} 60px "${f.g}"`), document.fonts.load(`700 60px "${f.d}"`)])); }catch(e){}
   try{ photos = await DB.all(); }catch(e){ photos=[]; }
+  updateStyleChip();
   await newCard();
   if("serviceWorker" in navigator && location.protocol==="https:"){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 })();
