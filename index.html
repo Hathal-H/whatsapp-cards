@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>بطاقات واتس اب</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بطاقات واتس اب">
+<meta name="theme-color" content="#1f3b2d">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@700&family=Reem+Kufi:wght@600&family=Lalezar&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f6f1e7;--card:#fff;--ink:#22332a;--muted:#7a857e;--green:#2f6b4f;--green2:#1f3b2d;--gold:#c9973f;--wa:#25d366}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink);
+       padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 16px)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+  h1{font-family:"Reem Kufi",Cairo;font-size:24px;margin:0;color:var(--green2)}
+  h1 span{color:var(--gold)}
+  .icon-btn{border:0;background:var(--card);width:42px;height:42px;border-radius:50%;font-size:20px;box-shadow:0 1px 4px #0001}
+  main{padding:0 16px;max-width:520px;margin:auto}
+  .preview{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 6px 24px #0002;background:#ddd;aspect-ratio:4/5}
+  .preview canvas{width:100%;height:100%;display:block}
+  .loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0004;color:#fff;font-size:15px}
+  .loading.on{display:flex}
+  .row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .chip{border:0;background:var(--card);border-radius:14px;padding:10px 4px;font:inherit;font-size:12.5px;color:var(--ink);box-shadow:0 1px 4px #0001;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .chip b{font-size:20px;font-weight:400}
+  .big{width:100%;border:0;border-radius:16px;padding:15px;font:inherit;font-size:17px;font-weight:700;color:#fff;margin-top:8px}
+  .new{background:var(--green)}
+  .send{background:var(--wa)}
+  .hint{font-size:12px;color:var(--muted);text-align:center;margin:8px 0 0}
+  /* settings sheet */
+  .sheet{position:fixed;inset:0;background:#0006;display:none;z-index:10}
+  .sheet.on{display:block}
+  .panel{position:absolute;bottom:0;left:0;right:0;max-height:88vh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 24px)}
+  .panel h2{margin:0 0 10px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+  .box{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .box h3{margin:0 0 8px;font-size:15px;color:var(--green)}
+  label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0}
+  input[type=text],textarea{width:100%;font:inherit;font-size:15px;border:1px solid #ddd;border-radius:10px;padding:8px 10px;background:#fcfbf8}
+  textarea{min-height:120px;line-height:1.7}
+  .small{font-size:12px;color:var(--muted);margin:4px 0}
+  .btn2{border:0;border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;background:#e8efe9;color:var(--green2)}
+  .btn2.danger{background:#f6e3e0;color:#9b2c1f}
+  .thumbs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+  .thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#222d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+  .toast.on{opacity:1}
+  select{font:inherit;font-size:14px;padding:6px;border-radius:8px;border:1px solid #ddd;background:#fcfbf8}
+</style>
+</head>
+<body>
+<header>
+  <h1>بطاقات واتس اب <span>☀</span></h1>
+  <button class="icon-btn" id="openSettings" aria-label="الإعدادات">⚙️</button>
+</header>
+
+<main>
+  <div class="preview">
+    <canvas id="cv" width="1080" height="1350"></canvas>
+    <div class="loading" id="loading">جاري التحضير…</div>
+  </div>
+
+  <div class="row">
+    <button class="chip" id="bImg"><b>🖼</b>صورة</button>
+    <button class="chip" id="bNet"><b>🌐</b>من النت</button>
+    <button class="chip" id="bText"><b>🤲</b>الدعاء</button>
+    <button class="chip" id="bFont"><b>✒️</b>الخط</button>
+  </div>
+
+  <button class="big new" id="bNew">🔄 بطاقة جديدة</button>
+  <button class="big send" id="bSend">📤 إرسال على واتساب</button>
+  <p class="hint">بعد ما تدوس إرسال، اختار واتساب، وبعدين أشّر على الكونتاكتات</p>
+</main>
+
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <h2>الإعدادات <button class="icon-btn" id="closeSettings">✕</button></h2>
+
+    <div class="box">
+      <h3>📷 مجموعة صوري</h3>
+      <p class="small">اختار صور مناظر طبيعية من الكالري مرة وحدة، وتنحفظ داخل التطبيق.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn2" id="addPhotos">➕ إضافة صور</button>
+        <button class="btn2 danger" id="clearPhotos">حذف الكل</button>
+      </div>
+      <input type="file" id="fileIn" accept="image/*" multiple hidden>
+      <p class="small" id="photoCount"></p>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+
+    <div class="box">
+      <h3>✍️ البطاقة</h3>
+      <label>إضافة دعاء <input type="checkbox" id="optDua"></label>
+      <label>بطاقة الجمعة تلقائياً <input type="checkbox" id="optFriday"></label>
+      <label style="display:block">اسم يطلع تحت التحية (اختياري)
+        <input type="text" id="optName" placeholder="مثلاً: يا أهلي الحلوين">
+      </label>
+    </div>
+
+    <div class="box">
+      <h3>☀️ التحيات (كل سطر وحدة)</h3>
+      <textarea id="tGreet"></textarea>
+    </div>
+
+    <div class="box">
+      <h3>🤲 الأدعية (كل سطر وحدة)</h3>
+      <textarea id="tDua" style="min-height:180px"></textarea>
+    </div>
+
+    <div class="box">
+      <h3>🌐 صور النت</h3>
+      <p class="small">بدون مفتاح، الصور تجي عشوائية (مو كلها طبيعة). إذا تحط مفتاح Pexels المجاني، تجي كلها مناظر طبيعية.</p>
+      <input type="text" id="pexKey" placeholder="مفتاح Pexels API (اختياري)" dir="ltr">
+      <p class="small">تاخذه مجاناً من pexels.com/api</p>
+    </div>
+
+    <button class="big new" id="saveSettings">حفظ</button>
+    <button class="btn2" id="resetText" style="width:100%;margin-top:10px">إرجاع التحيات والأدعية الافتراضية</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- defaults ---------- */
+const DEF_GREET = ["صباح الخير","صبحكم الله بالخير","صباح الورد","صباحكم سعادة","صباح النور والسرور","يسعد صباحكم"];
+const DEF_DUA = [
+  "اللهم اجعل صباحنا خيراً وبركة",
+  "اللهم بك أصبحنا وبك أمسينا وبك نحيا وإليك النشور",
+  "اللهم ارزقنا في هذا اليوم خيره وفتحه ونوره وبركته",
+  "اللهم اجعل يومنا هذا أوله صلاحاً وأوسطه فلاحاً وآخره نجاحاً",
+  "اللهم احفظ أحبابنا من كل سوء",
+  "أصبحنا وأصبح الملك لله والحمد لله",
+  "اللهم إني أسألك علماً نافعاً ورزقاً طيباً وعملاً متقبلاً",
+  "اللهم اكتب لنا في هذا الصباح راحة البال وسعة الرزق",
+  "يا رب صباحاً مليئاً بالفرح والطمأنينة",
+  "اللهم اجعل لنا في كل خطوة توفيقاً وفي كل أمر تيسيراً"
+];
+const FRIDAY_GREET = ["جمعة مباركة","جمعتكم طيبة"];
+const FRIDAY_DUA = [
+  "اللهم صل وسلم على نبينا محمد وعلى آله",
+  "اللهم اجعلنا في هذه الجمعة من المقبولين",
+  "اللهم اغفر لنا ولوالدينا في هذا اليوم المبارك"
+];
+const FONTS = [
+  {g:"Aref Ruqaa", d:"Amiri", w:"700"},
+  {g:"Reem Kufi",  d:"Cairo", w:"600"},
+  {g:"Lalezar",    d:"Amiri", w:"400"},
+  {g:"Amiri",      d:"Amiri", w:"700"}
+];
+
+/* ---------- storage ---------- */
+const LS = {
+  get(k,d){ try{ const v=localStorage.getItem("sbk_"+k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k,v){ try{ localStorage.setItem("sbk_"+k, JSON.stringify(v)); }catch(e){} }
+};
+let S = {
+  greet: LS.get("greet", DEF_GREET),
+  dua:   LS.get("dua", DEF_DUA),
+  useDua: LS.get("useDua", true),
+  friday: LS.get("friday", true),
+  name:  LS.get("name", ""),
+  pex:   LS.get("pex", "")
+};
+
+/* IndexedDB for photo collection */
+const DB = (()=>{
+  let dbp;
+  function open(){
+    if(dbp) return dbp;
+    dbp = new Promise((res,rej)=>{
+      const r = indexedDB.open("sabahkum",1);
+      r.onupgradeneeded = ()=> r.result.createObjectStore("photos",{keyPath:"id",autoIncrement:true});
+      r.onsuccess = ()=> res(r.result);
+      r.onerror = ()=> rej(r.error);
+    });
+    return dbp;
+  }
+  async function tx(mode, fn){
+    const db = await open();
+    return new Promise((res,rej)=>{
+      const t = db.transaction("photos",mode); const st=t.objectStore("photos");
+      const out = fn(st); t.oncomplete=()=>res(out && out.result!==undefined ? out.result : out); t.onerror=()=>rej(t.error);
+    });
+  }
+  return {
+    add: blob => tx("readwrite", st=>st.add({blob})),
+    all: () => tx("readonly", st=>st.getAll()),
+    clear: () => tx("readwrite", st=>st.clear())
+  };
+})();
+
+/* ---------- state ---------- */
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+let cur = { img:null, greet:"", dua:"", font:0 };
+let photos = [];            // [{id, blob}]
+let lastPhotoIdx = -1;
+let pexCache = [];
+
+const $ = id => document.getElementById(id);
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+function pickDifferent(arr, prev){ if(arr.length<2) return arr[0]||""; let v; do{ v=rnd(arr);}while(v===prev); return v; }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),2600); }
+function loading(on){ $("loading").classList.toggle("on", on); }
+const isFriday = () => new Date().getDay()===5;
+
+/* ---------- images ---------- */
+function loadImg(src, cors){
+  return new Promise((res,rej)=>{
+    const im = new Image(); if(cors) im.crossOrigin="anonymous";
+    im.onload=()=>res(im); im.onerror=()=>rej(new Error("img")); im.src=src;
+  });
+}
+async function imgFromCollection(){
+  if(!photos.length) return null;
+  let i; do{ i=Math.floor(Math.random()*photos.length);}while(photos.length>1 && i===lastPhotoIdx);
+  lastPhotoIdx=i;
+  const url = URL.createObjectURL(photos[i].blob);
+  try{ return await loadImg(url,false); } finally { setTimeout(()=>URL.revokeObjectURL(url),5000); }
+}
+async function imgFromNet(){
+  if(S.pex){
+    try{
+      if(!pexCache.length){
+        const q = rnd(["nature landscape","sunrise nature","flowers garden","mountains lake","forest morning","sea sunrise"]);
+        const page = 1+Math.floor(Math.random()*5);
+        const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=portrait&per_page=40&page=${page}`,{headers:{Authorization:S.pex}});
+        if(!r.ok) throw new Error("pexels "+r.status);
+        const j = await r.json(); pexCache = (j.photos||[]).map(p=>p.src.large2x||p.src.large);
+      }
+      const src = pexCache.splice(Math.floor(Math.random()*pexCache.length),1)[0];
+      if(src) return await loadImg(src,true);
+    }catch(e){ toast("مشكلة بمفتاح Pexels، راح أجيب صورة عشوائية"); }
+  }
+  return await loadImg(`https://picsum.photos/1080/1350?random=${Date.now()}`, true);
+}
+/* drawn fallback if no network & no collection */
+function sceneFallback(){
+  const c = document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
+  const pal = rnd([["#ffb88c","#ffd9a0","#8ec5d6"],["#f6a6b2","#fcd5ce","#a8d8ea"],["#ffcf71","#ffe8b0","#9fd3c7"]]);
+  let gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,pal[2]); gr.addColorStop(.55,pal[1]); gr.addColorStop(1,pal[0]);
+  g.fillStyle=gr; g.fillRect(0,0,W,H);
+  g.fillStyle="#fff6d5"; g.beginPath(); g.arc(W*0.5,H*0.62,110,0,Math.PI*2); g.fill();
+  const hills=["#6c9a6e","#4e7d55","#335c3d"];
+  hills.forEach((col,i)=>{ g.fillStyle=col; g.beginPath(); g.moveTo(0,H);
+    const base=H*(0.68+i*0.09);
+    for(let x=0;x<=W;x+=20){ g.lineTo(x, base+Math.sin(x/(180+i*60)+i*2)*40); }
+    g.lineTo(W,H); g.closePath(); g.fill(); });
+  return c;
+}
+
+/* ---------- drawing ---------- */
+function wrap(text, maxW){
+  const words = text.split(/\s+/), lines=[]; let line="";
+  for(const w of words){ const t=line?line+" "+w:w; if(ctx.measureText(t).width>maxW && line){ lines.push(line); line=w; } else line=t; }
+  if(line) lines.push(line); return lines;
+}
+function draw(){
+  const im = cur.img;
+  ctx.clearRect(0,0,W,H);
+  if(im){
+    const iw=im.width||im.naturalWidth, ih=im.height||im.naturalHeight;
+    const s=Math.max(W/iw,H/ih), dw=iw*s, dh=ih*s;
+    ctx.drawImage(im,(W-dw)/2,(H-dh)/2,dw,dh);
+  }
+  // shades
+  let g=ctx.createLinearGradient(0,0,0,560); g.addColorStop(0,"rgba(0,0,0,.55)"); g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,560);
+  if(cur.dua){ g=ctx.createLinearGradient(0,H-560,0,H); g.addColorStop(0,"rgba(0,0,0,0)"); g.addColorStop(1,"rgba(0,0,0,.7)");
+    ctx.fillStyle=g; ctx.fillRect(0,H-560,W,560); }
+
+  const F = FONTS[cur.font];
+  ctx.direction="rtl"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.shadowColor="rgba(0,0,0,.55)"; ctx.shadowBlur=18; ctx.shadowOffsetY=3;
+
+  // greeting
+  let size=150; ctx.font=`${F.w} ${size}px "${F.g}"`;
+  while(ctx.measureText(cur.greet).width>W-120 && size>70){ size-=6; ctx.font=`${F.w} ${size}px "${F.g}"`; }
+  ctx.fillStyle="#fff"; ctx.fillText(cur.greet, W/2, 210);
+
+  // ornament
+  ctx.shadowBlur=8; ctx.font=`44px "Amiri"`; ctx.fillStyle="#ffd98a";
+  ctx.fillText("❀ ─── ☀ ─── ❀", W/2, 210+size*0.75);
+
+  // name
+  let y = 210+size*0.75;
+  if(S.name.trim()){ ctx.font=`700 64px "${F.d}"`; ctx.fillStyle="#fff"; y+=85; ctx.fillText(S.name.trim(), W/2, y); }
+
+  // dua
+  if(cur.dua){
+    ctx.shadowBlur=14; ctx.font=`700 60px "${F.d}"`; ctx.fillStyle="#fff";
+    const lines = wrap(cur.dua, W-160), lh=92;
+    let yy = H-110-(lines.length-1)*lh;
+    lines.forEach(l=>{ ctx.fillText(l, W/2, yy); yy+=lh; });
+  }
+  ctx.shadowColor="transparent";
+}
+
+/* ---------- actions ---------- */
+function newText(){
+  const fri = S.friday && isFriday();
+  cur.greet = pickDifferent(fri?FRIDAY_GREET:S.greet, cur.greet);
+  cur.dua = S.useDua ? pickDifferent(fri?FRIDAY_DUA.concat(S.dua):S.dua, cur.dua) : "";
+}
+async function newImage(source){
+  loading(true);
+  try{
+    let im=null;
+    if(source!=="net") im = await imgFromCollection();
+    if(!im){ try{ im = await imgFromNet(); }catch(e){ im = sceneFallback(); if(source==="net") toast("ما كدرت أجيب صورة من النت"); } }
+    cur.img = im;
+  } finally { loading(false); }
+}
+async function newCard(){ newText(); cur.font=Math.floor(Math.random()*FONTS.length); await newImage(); draw(); }
+
+$("bNew").onclick = newCard;
+$("bImg").onclick = async()=>{ if(!photos.length){ toast("ما عندك صور بالمجموعة، جبتلك وحدة من النت. ضيف صورك من ⚙️"); } await newImage(); draw(); };
+$("bNet").onclick = async()=>{ await newImage("net"); draw(); };
+$("bText").onclick = ()=>{ newText(); draw(); };
+$("bFont").onclick = ()=>{ cur.font=(cur.font+1)%FONTS.length; draw(); };
+
+$("bSend").onclick = async()=>{
+  let blob;
+  try{ blob = await new Promise(r=>cv.toBlob(r,"image/jpeg",0.92)); }
+  catch(e){ toast("الصورة ما تكدر تنحفظ، جرب صورة ثانية"); return; }
+  if(!blob){ toast("الصورة ما تكدر تنحفظ، جرب صورة ثانية"); return; }
+  const file = new File([blob], "sabah-alkhair.jpg", {type:"image/jpeg"});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file]}); }
+    catch(e){ if(e.name!=="AbortError") toast("صار خطأ بالمشاركة"); }
+  } else {
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=file.name; a.click();
+    toast("المتصفح ما يدعم المشاركة، نزلت الصورة بدالها");
+  }
+};
+
+/* ---------- settings ---------- */
+function fillSettings(){
+  $("optDua").checked=S.useDua; $("optFriday").checked=S.friday; $("optName").value=S.name;
+  $("tGreet").value=S.greet.join("\n"); $("tDua").value=S.dua.join("\n"); $("pexKey").value=S.pex;
+}
+function renderThumbs(){
+  $("photoCount").textContent = photos.length ? `عندك ${photos.length} صورة` : "ما عندك صور بعد";
+  const th=$("thumbs"); th.innerHTML="";
+  photos.slice(-20).forEach(p=>{ const i=document.createElement("img"); i.src=URL.createObjectURL(p.blob); th.appendChild(i); });
+}
+$("openSettings").onclick=()=>{ fillSettings(); renderThumbs(); $("sheet").classList.add("on"); };
+$("closeSettings").onclick=()=>$("sheet").classList.remove("on");
+$("sheet").onclick=e=>{ if(e.target.id==="sheet") $("sheet").classList.remove("on"); };
+const lines = t => t.split("\n").map(s=>s.trim()).filter(Boolean);
+$("saveSettings").onclick=()=>{
+  S.useDua=$("optDua").checked; S.friday=$("optFriday").checked; S.name=$("optName").value;
+  S.greet=lines($("tGreet").value); if(!S.greet.length) S.greet=DEF_GREET.slice();
+  S.dua=lines($("tDua").value); if(!S.dua.length) S.dua=DEF_DUA.slice();
+  if(S.pex!==$("pexKey").value.trim()) pexCache=[];
+  S.pex=$("pexKey").value.trim();
+  for(const k in S) LS.set(k==="useDua"?"useDua":k, S[k]);
+  $("sheet").classList.remove("on"); newText(); draw(); toast("تم الحفظ ✓");
+};
+$("resetText").onclick=()=>{ $("tGreet").value=DEF_GREET.join("\n"); $("tDua").value=DEF_DUA.join("\n"); };
+$("addPhotos").onclick=()=>$("fileIn").click();
+$("fileIn").onchange=async e=>{
+  const files=[...e.target.files]; if(!files.length) return;
+  loading(true);
+  let n=0;
+  for(const f of files){
+    try{
+      const url=URL.createObjectURL(f); const im=await loadImg(url,false); URL.revokeObjectURL(url);
+      const s=Math.min(1,1600/Math.max(im.width,im.height));
+      const c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.88));
+      await DB.add(b); n++;
+    }catch(err){}
+  }
+  photos = await DB.all(); loading(false); renderThumbs(); e.target.value="";
+  toast(`انضافت ${n} صورة ✓`);
+};
+$("clearPhotos").onclick=async()=>{
+  if(!photos.length) return;
+  await DB.clear(); photos=[]; renderThumbs(); toast("انحذفت الصور");
+};
+
+/* ---------- start ---------- */
+(async function init(){
+  loading(true);
+  try{ await Promise.all(FONTS.flatMap(f=>[document.fonts.load(`${f.w} 60px "${f.g}"`), document.fonts.load(`700 60px "${f.d}"`)])); }catch(e){}
+  try{ photos = await DB.all(); }catch(e){ photos=[]; }
+  await newCard();
+  if("serviceWorker" in navigator && location.protocol==="https:"){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+})();
+</script>
+</body>
+</html>
