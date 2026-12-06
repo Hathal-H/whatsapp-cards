@@ -21,6 +21,7 @@
   header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
   h1{font-family:"Reem Kufi",Cairo;font-size:24px;margin:0;color:var(--green2)}
   h1 span{color:var(--gold)}
+  .mode{border:0;border-radius:20px;padding:7px 12px;font:inherit;font-size:13px;background:#fff;color:var(--green2);box-shadow:0 1px 4px #0001;margin-inline-start:auto;margin-inline-end:8px}
   .icon-btn{border:0;background:var(--card);width:42px;height:42px;border-radius:50%;font-size:20px;box-shadow:0 1px 4px #0001}
   main{padding:0 16px;max-width:520px;margin:auto}
   .preview{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 6px 24px #0002;background:#ddd;aspect-ratio:4/5}
@@ -33,6 +34,7 @@
   .big{width:100%;border:0;border-radius:16px;padding:15px;font:inherit;font-size:17px;font-weight:700;color:#fff;margin-top:8px}
   .new{background:var(--green)}
   .send{background:var(--wa)}
+  .copy{background:#fff;color:#128c4b;border:2px solid var(--wa)}
   .hint{font-size:12px;color:var(--muted);text-align:center;margin:8px 0 0}
   /* settings sheet */
   .sheet{position:fixed;inset:0;background:#0006;display:none;z-index:10}
@@ -56,7 +58,8 @@
 </head>
 <body>
 <header>
-  <h1>بطاقات واتس اب <span>☀</span></h1>
+  <h1>بطاقات واتس اب</h1>
+  <button class="mode" id="modeBadge"></button>
   <button class="icon-btn" id="openSettings" aria-label="الإعدادات">⚙️</button>
 </header>
 
@@ -75,7 +78,8 @@
 
   <button class="big new" id="bNew">🔄 بطاقة جديدة</button>
   <button class="big send" id="bSend">📤 إرسال على واتساب</button>
-  <p class="hint">بعد ما تدوس إرسال، اختار واتساب، وبعدين أشّر على الكونتاكتات</p>
+  <button class="big copy" id="bCopy">📋 نسخ البطاقة وفتح الواتساب</button>
+  <p class="hint">📤 تفتح قائمة المشاركة: اختار واتساب وأشّر على أكثر من شخص<br>📋 تنسخ البطاقة وتفتح الواتساب: افتح المحادثة، دوس مطولاً واختار "لصق"</p>
 </main>
 
 <div class="sheet" id="sheet">
@@ -104,13 +108,31 @@
     </div>
 
     <div class="box">
-      <h3>☀️ التحيات (كل سطر وحدة)</h3>
-      <textarea id="tGreet"></textarea>
+      <h3>🕛 التوقيت</h3>
+      <label>نوع البطاقة
+        <select id="optMode">
+          <option value="auto">تلقائي (صباح قبل 12، مساء بعدها)</option>
+          <option value="morn">صباح دائماً</option>
+          <option value="eve">مساء دائماً</option>
+        </select>
+      </label>
     </div>
 
     <div class="box">
-      <h3>🤲 الأدعية (كل سطر وحدة)</h3>
+      <h3>☀️ تحيات الصباح (كل سطر وحدة)</h3>
+      <textarea id="tGreet"></textarea>
+    </div>
+    <div class="box">
+      <h3>🤲 أدعية الصباح</h3>
       <textarea id="tDua" style="min-height:180px"></textarea>
+    </div>
+    <div class="box">
+      <h3>🌙 تحيات المساء</h3>
+      <textarea id="tGreetE"></textarea>
+    </div>
+    <div class="box">
+      <h3>🤲 أدعية المساء</h3>
+      <textarea id="tDuaE" style="min-height:180px"></textarea>
     </div>
 
     <div class="box">
@@ -142,6 +164,17 @@ const DEF_DUA = [
   "يا رب صباحاً مليئاً بالفرح والطمأنينة",
   "اللهم اجعل لنا في كل خطوة توفيقاً وفي كل أمر تيسيراً"
 ];
+const DEF_EVE = ["مساء الخير","مساكم الله بالخير","مساء الورد","مساء النور","مساكم سعادة","طاب مساؤكم"];
+const DEF_EVE_DUA = [
+  "اللهم بك أمسينا وبك أصبحنا وبك نحيا وبك نموت وإليك المصير",
+  "أمسينا وأمسى الملك لله والحمد لله",
+  "اللهم اجعل مساءنا راحة وطمأنينة",
+  "اللهم احفظنا في ليلنا ونهارنا",
+  "اللهم اجعل هذا المساء مساء خير وبركة",
+  "اللهم أنزل على قلوبنا السكينة في هذا المساء",
+  "يا رب مساءً هادئاً مليئاً بالرضا",
+  "اللهم اغفر لنا ولأحبابنا وارزقنا راحة البال"
+];
 const FRIDAY_GREET = ["جمعة مباركة","جمعتكم طيبة"];
 const FRIDAY_DUA = [
   "اللهم صل وسلم على نبينا محمد وعلى آله",
@@ -165,6 +198,9 @@ let S = {
   dua:   LS.get("dua", DEF_DUA),
   useDua: LS.get("useDua", true),
   friday: LS.get("friday", true),
+  greetE: LS.get("greetE", DEF_EVE),
+  duaE:  LS.get("duaE", DEF_EVE_DUA),
+  mode:  LS.get("mode", "auto"),
   name:  LS.get("name", ""),
   pex:   LS.get("pex", "")
 };
@@ -210,6 +246,8 @@ function pickDifferent(arr, prev){ if(arr.length<2) return arr[0]||""; let v; do
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),2600); }
 function loading(on){ $("loading").classList.toggle("on", on); }
 const isFriday = () => new Date().getDay()===5;
+const isEvening = () => S.mode==="eve" || (S.mode==="auto" && new Date().getHours()>=12);
+let curPeriod = null;
 
 /* ---------- images ---------- */
 function loadImg(src, cors){
@@ -228,12 +266,12 @@ async function imgFromCollection(){
 async function imgFromNet(){
   if(S.pex){
     try{
-      if(!pexCache.length){
-        const q = rnd(["nature landscape","sunrise nature","flowers garden","mountains lake","forest morning","sea sunrise"]);
+      if(!pexCache.length || pexCache.period!==isEvening()){
+        const q = isEvening() ? rnd(["sunset nature","evening sky landscape","sunset sea","dusk mountains","night lake"]) : rnd(["nature landscape","sunrise nature","flowers garden","mountains lake","forest morning","sea sunrise"]);
         const page = 1+Math.floor(Math.random()*5);
         const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=portrait&per_page=40&page=${page}`,{headers:{Authorization:S.pex}});
         if(!r.ok) throw new Error("pexels "+r.status);
-        const j = await r.json(); pexCache = (j.photos||[]).map(p=>p.src.large2x||p.src.large);
+        const j = await r.json(); pexCache = (j.photos||[]).map(p=>p.src.large2x||p.src.large); pexCache.period=isEvening();
       }
       const src = pexCache.splice(Math.floor(Math.random()*pexCache.length),1)[0];
       if(src) return await loadImg(src,true);
@@ -244,7 +282,8 @@ async function imgFromNet(){
 /* drawn fallback if no network & no collection */
 function sceneFallback(){
   const c = document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
-  const pal = rnd([["#ffb88c","#ffd9a0","#8ec5d6"],["#f6a6b2","#fcd5ce","#a8d8ea"],["#ffcf71","#ffe8b0","#9fd3c7"]]);
+  const pal = isEvening() ? rnd([["#ff8a5c","#c0587e","#2b2d5c"],["#f9a26c","#8e5b9c","#1f2d4f"]])
+                           : rnd([["#ffb88c","#ffd9a0","#8ec5d6"],["#f6a6b2","#fcd5ce","#a8d8ea"],["#ffcf71","#ffe8b0","#9fd3c7"]]);
   let gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,pal[2]); gr.addColorStop(.55,pal[1]); gr.addColorStop(1,pal[0]);
   g.fillStyle=gr; g.fillRect(0,0,W,H);
   g.fillStyle="#fff6d5"; g.beginPath(); g.arc(W*0.5,H*0.62,110,0,Math.PI*2); g.fill();
@@ -287,7 +326,7 @@ function draw(){
 
   // ornament
   ctx.shadowBlur=8; ctx.font=`44px "Amiri"`; ctx.fillStyle="#ffd98a";
-  ctx.fillText("❀ ─── ☀ ─── ❀", W/2, 210+size*0.75);
+  ctx.fillText(curPeriod ? "❀ ─── ☾ ─── ❀" : "❀ ─── ☀ ─── ❀", W/2, 210+size*0.75);
 
   // name
   let y = 210+size*0.75;
@@ -306,8 +345,11 @@ function draw(){
 /* ---------- actions ---------- */
 function newText(){
   const fri = S.friday && isFriday();
-  cur.greet = pickDifferent(fri?FRIDAY_GREET:S.greet, cur.greet);
-  cur.dua = S.useDua ? pickDifferent(fri?FRIDAY_DUA.concat(S.dua):S.dua, cur.dua) : "";
+  const eve = isEvening(); curPeriod = eve;
+  const G = eve ? S.greetE : S.greet, D = eve ? S.duaE : S.dua;
+  cur.greet = pickDifferent(fri?FRIDAY_GREET:G, cur.greet);
+  cur.dua = S.useDua ? pickDifferent(fri?FRIDAY_DUA.concat(D):D, cur.dua) : "";
+  updateModeBadge();
 }
 async function newImage(source){
   loading(true);
@@ -341,10 +383,41 @@ $("bSend").onclick = async()=>{
   }
 };
 
+/* ---------- period (morning/evening) ---------- */
+function updateModeBadge(){
+  const b=$("modeBadge"); if(!b) return;
+  const lbl = isFriday()&&S.friday ? "🕌 جمعة" : (isEvening()?"🌙 مساء":"☀️ صباح");
+  b.textContent = lbl + (S.mode==="auto"?"":" •");
+}
+$("modeBadge").onclick=()=>{
+  // cycle: auto -> force other -> auto
+  const now = isEvening();
+  S.mode = S.mode==="auto" ? (now?"morn":"eve") : "auto";
+  LS.set("mode",S.mode);
+  toast(S.mode==="auto" ? "رجع تلقائي حسب الوقت" : (S.mode==="eve"?"مساء لحد ما ترجعه تلقائي":"صباح لحد ما ترجعه تلقائي"));
+  newCard();
+};
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible" && curPeriod!==null && curPeriod!==isEvening()) newCard();
+});
+
+/* ---------- copy + open WhatsApp ---------- */
+$("bCopy").onclick = async()=>{
+  try{
+    const blobP = new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error("blob")),"image/png"));
+    await navigator.clipboard.write([new ClipboardItem({"image/png": blobP})]);
+    toast("انسخت البطاقة ✓ افتح المحادثة والصقها");
+    setTimeout(()=>{ location.href="whatsapp://send"; }, 700);
+  }catch(e){
+    toast("ما كدرت أنسخ الصورة بهذا المتصفح، استخدم زر 📤");
+  }
+};
+
 /* ---------- settings ---------- */
 function fillSettings(){
   $("optDua").checked=S.useDua; $("optFriday").checked=S.friday; $("optName").value=S.name;
   $("tGreet").value=S.greet.join("\n"); $("tDua").value=S.dua.join("\n"); $("pexKey").value=S.pex;
+  $("tGreetE").value=S.greetE.join("\n"); $("tDuaE").value=S.duaE.join("\n"); $("optMode").value=S.mode;
 }
 function renderThumbs(){
   $("photoCount").textContent = photos.length ? `عندك ${photos.length} صورة` : "ما عندك صور بعد";
@@ -359,12 +432,18 @@ $("saveSettings").onclick=()=>{
   S.useDua=$("optDua").checked; S.friday=$("optFriday").checked; S.name=$("optName").value;
   S.greet=lines($("tGreet").value); if(!S.greet.length) S.greet=DEF_GREET.slice();
   S.dua=lines($("tDua").value); if(!S.dua.length) S.dua=DEF_DUA.slice();
+  S.greetE=lines($("tGreetE").value); if(!S.greetE.length) S.greetE=DEF_EVE.slice();
+  S.duaE=lines($("tDuaE").value); if(!S.duaE.length) S.duaE=DEF_EVE_DUA.slice();
+  S.mode=$("optMode").value;
   if(S.pex!==$("pexKey").value.trim()) pexCache=[];
   S.pex=$("pexKey").value.trim();
-  for(const k in S) LS.set(k==="useDua"?"useDua":k, S[k]);
-  $("sheet").classList.remove("on"); newText(); draw(); toast("تم الحفظ ✓");
+  const periodChanged = curPeriod!==isEvening();
+  for(const k in S) LS.set(k, S[k]);
+  $("sheet").classList.remove("on"); toast("تم الحفظ ✓");
+  if(periodChanged) newCard(); else { newText(); draw(); }
 };
-$("resetText").onclick=()=>{ $("tGreet").value=DEF_GREET.join("\n"); $("tDua").value=DEF_DUA.join("\n"); };
+$("resetText").onclick=()=>{ $("tGreet").value=DEF_GREET.join("\n"); $("tDua").value=DEF_DUA.join("\n");
+  $("tGreetE").value=DEF_EVE.join("\n"); $("tDuaE").value=DEF_EVE_DUA.join("\n"); };
 $("addPhotos").onclick=()=>$("fileIn").click();
 $("fileIn").onchange=async e=>{
   const files=[...e.target.files]; if(!files.length) return;
