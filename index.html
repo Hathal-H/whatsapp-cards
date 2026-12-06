@@ -42,7 +42,6 @@
   .cards-grid .it.sel{outline:3px solid var(--wa)}
   .empty{text-align:center;color:var(--muted);padding:24px 8px;font-size:14px}
   .send{background:var(--wa)}
-  .copy{background:#fff;color:#128c4b;border:2px solid var(--wa)}
   .hint{font-size:12px;color:var(--muted);text-align:center;margin:8px 0 0}
   /* settings sheet */
   .sheet{position:fixed;inset:0;background:#0006;display:none;z-index:10}
@@ -90,8 +89,7 @@
     <button class="big mine" id="bMine">📁 بطاقاتي</button>
   </div>
   <button class="big send" id="bSend">📤 إرسال على واتساب</button>
-  <button class="big copy" id="bCopy">📋 نسخ البطاقة وفتح الواتساب</button>
-  <p class="hint">📤 تفتح قائمة المشاركة: اختار واتساب وأشّر على أكثر من شخص<br>📋 تنسخ البطاقة وتفتح الواتساب: افتح المحادثة، دوس مطولاً واختار "لصق"</p>
+  <p class="hint">بعد ما تدوس إرسال، اختار واتساب، وبعدين أشّر على الكونتاكتات</p>
 </main>
 
 <div class="sheet" id="sheet">
@@ -577,20 +575,6 @@ $("modeBadge").onclick=()=>{
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible" && !ready && curPeriod!==null && curPeriod!==isEvening()) newCard();
 });
-
-/* ---------- copy + open WhatsApp ---------- */
-$("bCopy").onclick = async()=>{
-  try{
-    let src=cv;
-    if(ready){ src=document.createElement("canvas"); src.width=ready.img.width; src.height=ready.img.height; src.getContext("2d").drawImage(ready.img,0,0); }
-    const blobP = new Promise((res,rej)=>src.toBlob(b=>b?res(b):rej(new Error("blob")),"image/png"));
-    await navigator.clipboard.write([new ClipboardItem({"image/png": blobP})]);
-    toast("انسخت البطاقة ✓ افتح المحادثة والصقها");
-    setTimeout(()=>{ location.href="whatsapp://send"; }, 700);
-  }catch(e){
-    toast("ما كدرت أنسخ الصورة بهذا المتصفح، استخدم زر 📤");
-  }
-};
 
 /* ---------- ready-made cards ---------- */
 function drawReady(){
