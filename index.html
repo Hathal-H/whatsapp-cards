@@ -163,10 +163,16 @@
   <div class="panel">
     <h2>📁 بطاقاتي الجاهزة <button class="icon-btn" id="closeCards">✕</button></h2>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <button class="btn2" id="addCards">➕ إضافة بطاقات</button>
-      <button class="btn2" id="randCard">🎲 وحدة عشوائية</button>
+      <button class="btn2" id="addCards">🖼 من المعرض</button>
+      <button class="btn2" id="addCardsFiles">📂 من الملفات</button>
     </div>
+    <button class="btn2" id="randCard" style="width:100%;margin-top:8px">🎲 وحدة عشوائية</button>
     <input type="file" id="cardsIn" accept="image/*" multiple hidden>
+    <input type="file" id="cardsInFiles" accept=".jpg,.jpeg,.png,.gif,.webp,.heic,.heif,image/jpeg,image/png,image/gif,image/webp" multiple hidden>
+    <p class="small">✅ تكدر تأشر على كم بطاقة مرة وحدة:<br>
+      • <b>آيفون:</b> دوس على البطاقات وحدة ورا وحدة (تطلع علامة ✓ على كل وحدة)، وبعدين دوس <b>"إضافة"</b> فوك.<br>
+      • <b>سامسونج:</b> دوس <b>مطولاً</b> على أول بطاقة، وبعدين أشّر على الباقي، ودوس <b>"تم"</b>.<br>
+      إذا المعرض بعده يختار وحدة بس، استخدم <b>📂 من الملفات</b>.</p>
     <p class="small">دوس على بطاقة حتى تختارها. البطاقة الجاهزة تنرسل مثل ما هي، بدون كتابة.</p>
     <div class="cards-grid" id="cardsGrid"></div>
   </div>
@@ -618,6 +624,8 @@ $("bMine").onclick=()=>{ renderCards(); $("cardsSheet").classList.add("on"); };
 $("closeCards").onclick=()=>$("cardsSheet").classList.remove("on");
 $("cardsSheet").onclick=e=>{ if(e.target.id==="cardsSheet") $("cardsSheet").classList.remove("on"); };
 $("addCards").onclick=()=>$("cardsIn").click();
+$("addCardsFiles").onclick=()=>$("cardsInFiles").click();
+$("cardsInFiles").onchange=e=>$("cardsIn").onchange(e);
 $("cardsIn").onchange=async e=>{
   const files=[...e.target.files]; if(!files.length) return;
   loading(true); let n=0;
