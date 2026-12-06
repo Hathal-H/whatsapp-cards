@@ -33,6 +33,14 @@
   .chip b{font-size:20px;font-weight:400}
   .big{width:100%;border:0;border-radius:16px;padding:15px;font:inherit;font-size:17px;font-weight:700;color:#fff;margin-top:8px}
   .new{background:var(--green)}
+  .two{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+  .mine{background:var(--gold)}
+  .cards-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .cards-grid .it{position:relative;border-radius:10px;overflow:hidden;background:#ddd;aspect-ratio:4/5}
+  .cards-grid img{width:100%;height:100%;object-fit:cover;display:block}
+  .cards-grid .x{position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:14px;line-height:26px;padding:0}
+  .cards-grid .it.sel{outline:3px solid var(--wa)}
+  .empty{text-align:center;color:var(--muted);padding:24px 8px;font-size:14px}
   .send{background:var(--wa)}
   .copy{background:#fff;color:#128c4b;border:2px solid var(--wa)}
   .hint{font-size:12px;color:var(--muted);text-align:center;margin:8px 0 0}
@@ -77,7 +85,10 @@
     <button class="chip" id="bFont"><b>✒️</b>الخط</button>
   </div>
 
-  <button class="big new" id="bNew">🔄 بطاقة جديدة</button>
+  <div class="two">
+    <button class="big new" id="bNew">🔄 بطاقة جديدة</button>
+    <button class="big mine" id="bMine">📁 بطاقاتي</button>
+  </div>
   <button class="big send" id="bSend">📤 إرسال على واتساب</button>
   <button class="big copy" id="bCopy">📋 نسخ البطاقة وفتح الواتساب</button>
   <p class="hint">📤 تفتح قائمة المشاركة: اختار واتساب وأشّر على أكثر من شخص<br>📋 تنسخ البطاقة وتفتح الواتساب: افتح المحادثة، دوس مطولاً واختار "لصق"</p>
@@ -148,6 +159,19 @@
   </div>
 </div>
 
+<div class="sheet" id="cardsSheet">
+  <div class="panel">
+    <h2>📁 بطاقاتي الجاهزة <button class="icon-btn" id="closeCards">✕</button></h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="btn2" id="addCards">➕ إضافة بطاقات</button>
+      <button class="btn2" id="randCard">🎲 وحدة عشوائية</button>
+    </div>
+    <input type="file" id="cardsIn" accept="image/*" multiple hidden>
+    <p class="small">دوس على بطاقة حتى تختارها. البطاقة الجاهزة تنرسل مثل ما هي، بدون كتابة.</p>
+    <div class="cards-grid" id="cardsGrid"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -207,30 +231,33 @@ let S = {
   pex:   LS.get("pex", "")
 };
 
-/* IndexedDB for photo collection */
+/* IndexedDB: "photos" = background photos, "cards" = ready-made cards */
 const DB = (()=>{
   let dbp;
   function open(){
     if(dbp) return dbp;
     dbp = new Promise((res,rej)=>{
-      const r = indexedDB.open("sabahkum",1);
-      r.onupgradeneeded = ()=> r.result.createObjectStore("photos",{keyPath:"id",autoIncrement:true});
+      const r = indexedDB.open("sabahkum",2);
+      r.onupgradeneeded = ()=>{ const d=r.result;
+        if(!d.objectStoreNames.contains("photos")) d.createObjectStore("photos",{keyPath:"id",autoIncrement:true});
+        if(!d.objectStoreNames.contains("cards"))  d.createObjectStore("cards",{keyPath:"id",autoIncrement:true}); };
       r.onsuccess = ()=> res(r.result);
       r.onerror = ()=> rej(r.error);
     });
     return dbp;
   }
-  async function tx(mode, fn){
+  async function tx(store, mode, fn){
     const db = await open();
     return new Promise((res,rej)=>{
-      const t = db.transaction("photos",mode); const st=t.objectStore("photos");
-      const out = fn(st); t.oncomplete=()=>res(out && out.result!==undefined ? out.result : out); t.onerror=()=>rej(t.error);
+      const t = db.transaction(store,mode); const req = fn(t.objectStore(store));
+      t.oncomplete=()=>res(req ? req.result : undefined); t.onerror=()=>rej(t.error);
     });
   }
   return {
-    add: blob => tx("readwrite", st=>st.add({blob})),
-    all: () => tx("readonly", st=>st.getAll()),
-    clear: () => tx("readwrite", st=>st.clear())
+    add:  (st,obj) => tx(st,"readwrite", o=>o.add(obj)),
+    all:  st => tx(st,"readonly", o=>o.getAll()),
+    del:  (st,id) => tx(st,"readwrite", o=>o.delete(id)),
+    clear: st => tx(st,"readwrite", o=>o.clear())
   };
 })();
 
@@ -239,6 +266,8 @@ const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const W = cv.width, H = cv.height;
 let cur = { img:null, greet:"", dua:"", font:0 };
 let photos = [];            // [{id, blob}]
+let cards = [];             // ready-made cards [{id, blob, name}]
+let ready = null;           // currently shown ready card {id, blob, img}
 let lastPhotoIdx = -1;
 let pexCache = [];
 
@@ -490,20 +519,27 @@ async function newImage(source){
     cur.img = im;
   } finally { loading(false); }
 }
-async function newCard(){ newText(); cur.font=Math.floor(Math.random()*FONTS.length); await newImage(); draw(); }
+async function newCard(){ ready=null; newText(); cur.font=Math.floor(Math.random()*FONTS.length); await newImage(); draw(); }
 
 $("bNew").onclick = newCard;
 $("bStyle").onclick = async()=>{
   S.style = {mixed:"islamic", islamic:"nature", nature:"mixed"}[S.style]; LS.set("style",S.style); updateStyleChip();
   toast({islamic:"🕌 صور إسلامية", nature:"🌿 صور طبيعة", mixed:"🔀 مختلط: طبيعة وإسلامي"}[S.style]);
-  await newImage(); draw();
+  leaveReady(); await newImage(); draw();
 };
-$("bImg").onclick = async()=>{ if(!photos.length && S.style==="nature"){ toast("ما عندك صور بالمجموعة، جبتلك وحدة من النت. ضيف صورك من ⚙️"); } await newImage(); draw(); };
-$("bNet").onclick = async()=>{ await newImage("net"); draw(); };
-$("bText").onclick = ()=>{ newText(); draw(); };
-$("bFont").onclick = ()=>{ cur.font=(cur.font+1)%FONTS.length; draw(); };
+$("bImg").onclick = async()=>{ if(!photos.length && S.style==="nature"){ toast("ما عندك صور بالمجموعة، جبتلك وحدة من النت. ضيف صورك من ⚙️"); } leaveReady(); await newImage(); draw(); };
+$("bNet").onclick = async()=>{ leaveReady(); await newImage("net"); draw(); };
+$("bText").onclick = ()=>{ leaveReady(); newText(); draw(); };
+$("bFont").onclick = ()=>{ if(!leaveReady()) cur.font=(cur.font+1)%FONTS.length; draw(); };
 
 $("bSend").onclick = async()=>{
+  if(ready){
+    const ext=(ready.type||ready.blob.type||"image/jpeg").split("/")[1]||"jpg";
+    const f=new File([ready.blob],"card."+ext.replace("jpeg","jpg"),{type:ready.blob.type||"image/jpeg"});
+    if(navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){ if(e.name!=="AbortError") toast("صار خطأ بالمشاركة"); } }
+    else toast("المتصفح ما يدعم المشاركة");
+    return;
+  }
   let blob;
   try{ blob = await new Promise(r=>cv.toBlob(r,"image/jpeg",0.92)); }
   catch(e){ toast("الصورة ما تكدر تنحفظ، جرب صورة ثانية"); return; }
@@ -533,19 +569,66 @@ $("modeBadge").onclick=()=>{
   newCard();
 };
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible" && curPeriod!==null && curPeriod!==isEvening()) newCard();
+  if(document.visibilityState==="visible" && !ready && curPeriod!==null && curPeriod!==isEvening()) newCard();
 });
 
 /* ---------- copy + open WhatsApp ---------- */
 $("bCopy").onclick = async()=>{
   try{
-    const blobP = new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error("blob")),"image/png"));
+    let src=cv;
+    if(ready){ src=document.createElement("canvas"); src.width=ready.img.width; src.height=ready.img.height; src.getContext("2d").drawImage(ready.img,0,0); }
+    const blobP = new Promise((res,rej)=>src.toBlob(b=>b?res(b):rej(new Error("blob")),"image/png"));
     await navigator.clipboard.write([new ClipboardItem({"image/png": blobP})]);
     toast("انسخت البطاقة ✓ افتح المحادثة والصقها");
     setTimeout(()=>{ location.href="whatsapp://send"; }, 700);
   }catch(e){
     toast("ما كدرت أنسخ الصورة بهذا المتصفح، استخدم زر 📤");
   }
+};
+
+/* ---------- ready-made cards ---------- */
+function drawReady(){
+  const im=ready.img; ctx.clearRect(0,0,W,H);
+  // blurred fill behind, card fitted on top
+  const sc=Math.max(W/im.width,H/im.height);
+  ctx.save(); ctx.filter="blur(30px) brightness(.7)"; ctx.drawImage(im,(W-im.width*sc)/2,(H-im.height*sc)/2,im.width*sc,im.height*sc); ctx.restore();
+  const s2=Math.min(W/im.width,H/im.height);
+  ctx.drawImage(im,(W-im.width*s2)/2,(H-im.height*s2)/2,im.width*s2,im.height*s2);
+}
+async function showReady(card){
+  const url=URL.createObjectURL(card.blob);
+  try{ const img=await loadImg(url,false); ready={...card,img}; drawReady(); }
+  catch(e){ toast("ما كدرت أفتح هذي البطاقة"); }
+  finally{ setTimeout(()=>URL.revokeObjectURL(url),5000); }
+}
+function leaveReady(){ if(ready){ ready=null; return true; } return false; }
+function renderCards(){
+  const gEl=$("cardsGrid"); gEl.innerHTML="";
+  if(!cards.length){ gEl.innerHTML='<div class="empty" style="grid-column:1/-1">ما عندك بطاقات بعد.<br>دوس "إضافة بطاقات" واختارهن من الكالري.</div>'; return; }
+  cards.slice().reverse().forEach(c=>{
+    const d=document.createElement("div"); d.className="it"+(ready&&ready.id===c.id?" sel":"");
+    const i=document.createElement("img"); i.src=URL.createObjectURL(c.blob); i.loading="lazy";
+    const x=document.createElement("button"); x.className="x"; x.textContent="✕";
+    x.onclick=async e=>{ e.stopPropagation(); await DB.del("cards",c.id); cards=cards.filter(k=>k.id!==c.id); if(ready&&ready.id===c.id){ ready=null; draw(); } renderCards(); toast("انحذفت البطاقة"); };
+    d.onclick=async()=>{ await showReady(c); $("cardsSheet").classList.remove("on"); };
+    d.append(i,x); gEl.appendChild(d);
+  });
+}
+$("bMine").onclick=()=>{ renderCards(); $("cardsSheet").classList.add("on"); };
+$("closeCards").onclick=()=>$("cardsSheet").classList.remove("on");
+$("cardsSheet").onclick=e=>{ if(e.target.id==="cardsSheet") $("cardsSheet").classList.remove("on"); };
+$("addCards").onclick=()=>$("cardsIn").click();
+$("cardsIn").onchange=async e=>{
+  const files=[...e.target.files]; if(!files.length) return;
+  loading(true); let n=0;
+  for(const f of files){ try{ await DB.add("cards",{blob:f,name:f.name,type:f.type}); n++; }catch(err){} }
+  cards=await DB.all("cards"); loading(false); e.target.value=""; renderCards();
+  toast(`انضافت ${n} بطاقة ✓`);
+};
+$("randCard").onclick=async()=>{
+  if(!cards.length){ toast("ضيف بطاقات أول"); return; }
+  let c; do{ c=rnd(cards); }while(cards.length>1 && ready && c.id===ready.id);
+  await showReady(c); $("cardsSheet").classList.remove("on");
 };
 
 /* ---------- settings ---------- */
@@ -575,6 +658,7 @@ $("saveSettings").onclick=()=>{
   const periodChanged = curPeriod!==isEvening();
   for(const k in S) LS.set(k, S[k]);
   $("sheet").classList.remove("on"); toast("تم الحفظ ✓");
+  if(ready) return;
   if(periodChanged) newCard(); else { newText(); draw(); }
 };
 $("resetText").onclick=()=>{ $("tGreet").value=DEF_GREET.join("\n"); $("tDua").value=DEF_DUA.join("\n");
@@ -591,22 +675,23 @@ $("fileIn").onchange=async e=>{
       const c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s);
       c.getContext("2d").drawImage(im,0,0,c.width,c.height);
       const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.88));
-      await DB.add(b); n++;
+      await DB.add("photos",{blob:b}); n++;
     }catch(err){}
   }
-  photos = await DB.all(); loading(false); renderThumbs(); e.target.value="";
+  photos = await DB.all("photos"); loading(false); renderThumbs(); e.target.value="";
   toast(`انضافت ${n} صورة ✓`);
 };
 $("clearPhotos").onclick=async()=>{
   if(!photos.length) return;
-  await DB.clear(); photos=[]; renderThumbs(); toast("انحذفت الصور");
+  await DB.clear("photos"); photos=[]; renderThumbs(); toast("انحذفت الصور");
 };
 
 /* ---------- start ---------- */
 (async function init(){
   loading(true);
   try{ await Promise.all(FONTS.flatMap(f=>[document.fonts.load(`${f.w} 60px "${f.g}"`), document.fonts.load(`700 60px "${f.d}"`)])); }catch(e){}
-  try{ photos = await DB.all(); }catch(e){ photos=[]; }
+  try{ photos = await DB.all("photos"); }catch(e){ photos=[]; }
+  try{ cards = await DB.all("cards"); }catch(e){ cards=[]; }
   updateStyleChip();
   await newCard();
   if("serviceWorker" in navigator && location.protocol==="https:"){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
